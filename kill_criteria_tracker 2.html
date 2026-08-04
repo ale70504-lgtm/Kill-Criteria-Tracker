@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kill Criteria Tracker</title>
+<style>
+:root{
+  --ink:#0b0e14; --panel:#12161f; --panel2:#161b26; --line:#232938;
+  --danger:#e2493d; --safe:#3fae72; --warn:#d7a13b; --accent:#6e8bff;
+  --text:#e7e9ee; --muted:#8b93a7;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Georgia','Iowan Old Style',serif;
+  min-height:100vh; color:var(--text); position:relative; overflow-x:hidden;
+  background:var(--ink);
+}
+.ambient{
+  position:fixed; inset:0; z-index:-2; pointer-events:none;
+  background:radial-gradient(circle at 30% 20%, rgba(110,139,255,0.10), transparent 55%),
+             radial-gradient(circle at 75% 70%, rgba(63,174,114,0.08), transparent 50%),
+             radial-gradient(circle at 50% 100%, rgba(226,73,61,0.06), transparent 60%);
+  transition:background 1.8s ease;
+  animation:drift 22s ease-in-out infinite;
+}
+@keyframes drift{
+  0%,100%{filter:brightness(1) saturate(1)}
+  50%{filter:brightness(1.08) saturate(1.15)}
+}
+.grain{
+  position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.wrap{max-width:860px;margin:0 auto;padding:64px 24px 100px;position:relative;z-index:1}
+
+.hero{text-align:center;margin-bottom:30px}
+.hero .kicker{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
+.hero h1{font-size:2.6rem;font-weight:400;margin:0 0 14px;letter-spacing:-.5px;line-height:1.15}
+.hero p{font-family:'Helvetica Neue',Arial,sans-serif;color:var(--muted);font-size:.98rem;max-width:520px;margin:0 auto;line-height:1.6}
+
+.modeToggle{display:flex;gap:1px;background:var(--line);border-radius:3px;overflow:hidden;margin:0 auto 36px;max-width:420px}
+.modeBtn{
+  flex:1;padding:13px;background:var(--panel);color:var(--muted);border:none;cursor:pointer;
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.8rem;letter-spacing:.05em;text-transform:uppercase;
+  transition:.2s;
+}
+.modeBtn.active{background:var(--accent);color:var(--ink);font-weight:700}
+.modeBtn:not(.active):hover{background:var(--panel2);color:var(--text)}
+
+.hidden{display:none !important}
+
+.conceptRow{display:flex;gap:1px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:36px}
+.conceptItem{
+  flex:1;padding:16px 12px;background:var(--panel);text-align:center;cursor:pointer;
+  transition:background .25s;
+}
+.conceptItem:hover{background:var(--panel2)}
+.conceptItem .t{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.conceptTip{
+  display:none;font-family:'Helvetica Neue',Arial,sans-serif;background:var(--panel2);border:1px solid var(--line);
+  border-radius:4px;padding:16px 18px;margin:-28px 0 30px;font-size:.85rem;color:var(--text);line-height:1.6;
+}
+.conceptTip.show{display:block}
+
+.section{
+  background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:34px 32px; margin-bottom:28px;
+}
+.section h2{font-size:1.1rem;font-weight:400;margin:0 0 4px;letter-spacing:.02em;font-family:'Helvetica Neue',Arial,sans-serif}
+.section .subtext{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.82rem;color:var(--muted);margin:0 0 22px;line-height:1.6}
+
+label{
+  display:block;font-family:'Helvetica Neue',Arial,sans-serif;font-size:.76rem;text-transform:uppercase;
+  letter-spacing:.06em;color:var(--muted);margin-top:20px;margin-bottom:8px;
+}
+input[type=text],textarea{
+  width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:3px;font-size:.95rem;
+  font-family:'Helvetica Neue',Arial,sans-serif;background:var(--ink);color:var(--text);
+  transition:border .2s;
+}
+textarea{resize:vertical;min-height:56px}
+input[type=text]:focus,textarea:focus{border-color:var(--accent);outline:none}
+input::placeholder,textarea::placeholder{color:#4b5265}
+
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.sliderRow{display:flex;align-items:center;gap:14px}
+input[type=range]{flex:1;accent-color:var(--accent);height:2px}
+.sliderBadge{
+  min-width:48px;text-align:center;font-family:'Helvetica Neue',Arial,sans-serif;font-weight:700;font-size:.85rem;
+  color:var(--text);border:1px solid var(--line);border-radius:3px;padding:4px 6px;
+}
+.riskHint{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.76rem;margin-top:8px;line-height:1.5}
+
+.addBtn{
+  margin-top:26px;width:100%;padding:15px;border:1px solid var(--accent);border-radius:3px;
+  background:transparent;color:var(--accent);font-family:'Helvetica Neue',Arial,sans-serif;font-weight:600;
+  font-size:.85rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;transition:.2s;
+}
+.addBtn:hover{background:var(--accent);color:var(--ink)}
+
+.statsRow{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);margin-bottom:28px;border-radius:4px;overflow:hidden}
+.statCard{background:var(--panel);padding:20px 10px;text-align:center}
+.statCard .val{font-size:1.7rem;font-weight:400;color:var(--text)}
+.statCard .lbl{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.68rem;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.08em}
+
+.critRow{display:flex;gap:8px;margin-top:10px}
+.critRow input{flex:1}
+.critRow button{
+  border:1px solid var(--line);background:var(--ink);color:var(--text);padding:0 18px;border-radius:3px;
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.8rem;cursor:pointer;transition:.2s;
+}
+.critRow button:hover{border-color:var(--accent);color:var(--accent)}
+.pendingCrit{
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.82rem;color:var(--muted);padding:8px 12px;
+  border-left:2px solid var(--line);margin-top:6px;
+}
+
+.projGrid{display:flex;flex-direction:column;gap:22px}
+.projCard{
+  background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:28px 30px;
+  position:relative;transition:border-color .4s;animation:reveal .4s ease;
+}
+@keyframes reveal{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.projCard.status-kill{border-color:rgba(226,73,61,.5)}
+.projCard.status-warning{border-color:rgba(215,161,59,.4)}
+
+.projTop{display:flex;justify-content:space-between;align-items:baseline;gap:14px}
+.projTop h3{margin:0;font-size:1.25rem;font-weight:400}
+.statusTag{
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.68rem;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;padding:5px 12px;border-radius:2px;white-space:nowrap;
+}
+.statusTag.status-active{background:rgba(110,139,255,.12);color:var(--accent)}
+.statusTag.status-warning{background:rgba(215,161,59,.15);color:var(--warn)}
+.statusTag.status-kill{background:rgba(226,73,61,.16);color:var(--danger)}
+
+.metaRow{
+  display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;font-family:'Helvetica Neue',Arial,sans-serif;
+  font-size:.78rem;color:var(--muted);
+}
+.metaRow b{color:var(--text);font-weight:600}
+
+.riskMeter{margin-top:18px}
+.riskBarBg{height:3px;background:var(--line)}
+.riskBarFill{height:100%;transition:width .5s,background .5s}
+.riskLabel{
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.7rem;color:var(--muted);margin-top:6px;
+  display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.05em;
+}
+
+.critList{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.critItem{
+  display:flex;align-items:flex-start;gap:12px;padding:10px 0;font-family:'Helvetica Neue',Arial,sans-serif;
+  font-size:.85rem;border-bottom:1px solid var(--line);
+}
+.critItem:last-child{border-bottom:none}
+.critItem.triggered .critText{color:var(--danger)}
+.critItem input[type=checkbox]{margin-top:3px;width:15px;height:15px;accent-color:var(--danger)}
+.critText{flex:1;color:var(--text);line-height:1.5}
+.critText b{display:block;font-size:.68rem;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+
+.noteBox{
+  margin-top:16px;padding:12px 14px;border-left:2px solid var(--warn);background:rgba(215,161,59,.06);
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.8rem;color:var(--text);line-height:1.6;display:none;
+}
+.noteBox.show{display:block}
+
+.verdict{
+  margin-top:16px;padding:14px 16px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:.82rem;
+  font-weight:600;line-height:1.6;border-radius:2px;
+}
+.verdict.kill{background:rgba(226,73,61,.1);color:#f2a39c;border-left:2px solid var(--danger)}
+.verdict.warning{background:rgba(215,161,59,.1);color:#e8c98a;border-left:2px solid var(--warn)}
+.verdict.safe{background:rgba(63,174,114,.1);color:#9fd6b8;border-left:2px solid var(--safe)}
+
+.cardActions{margin-top:18px}
+.cardActions button{
+  border:1px solid var(--line);background:transparent;color:var(--muted);padding:7px 16px;border-radius:3px;
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.75rem;cursor:pointer;transition:.2s;
+}
+.cardActions button:hover{border-color:var(--danger);color:var(--danger)}
+
+.empty{
+  text-align:center;padding:50px 20px;color:var(--muted);font-family:'Helvetica Neue',Arial,sans-serif;
+  font-size:.88rem;border:1px dashed var(--line);border-radius:4px;
+}
+.footer{
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.72rem;color:#4b5265;margin-top:44px;
+  line-height:1.8;text-align:center;
+}
+
+/* Scenario mode styles */
+.scenarioIntro{margin-bottom:10px}
+.scenarioIntro .name{font-size:1.4rem;margin:0 0 8px}
+.scenarioIntro .desc{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.88rem;color:var(--muted);line-height:1.7}
+.critSetup{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+.critSetup .critLabel{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+.preCrit{
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.85rem;color:var(--text);padding:10px 0;
+  border-bottom:1px solid var(--line);
+}
+.preCrit:last-child{border-bottom:none}
+
+.dayHeader{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
+.dayHeader .dayLabel{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.dayHeader .dayNum{font-size:1.1rem;color:var(--text)}
+
+.evidenceBox{
+  background:var(--ink);border:1px solid var(--line);border-radius:3px;padding:20px 22px;margin-bottom:16px;
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.92rem;color:var(--text);line-height:1.7;
+}
+.evidenceBox.flagged{border-color:rgba(226,73,61,.4)}
+.flagNote{
+  margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:.78rem;color:var(--danger);
+}
+
+.decisionRow{display:flex;gap:12px;margin-top:20px}
+.decisionRow button{
+  flex:1;padding:14px;border-radius:3px;font-family:'Helvetica Neue',Arial,sans-serif;font-weight:700;
+  font-size:.85rem;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;transition:.2s;
+}
+.btn-continue{border:1px solid var(--accent);background:transparent;color:var(--accent)}
+.btn-continue:hover{background:var(--accent);color:var(--ink)}
+.btn-kill{border:1px solid var(--danger);background:transparent;color:var(--danger)}
+.btn-kill:hover{background:var(--danger);color:var(--ink)}
+
+.logTrail{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+.logTrail .logLabel{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+.logItem{
+  display:flex;justify-content:space-between;font-family:'Helvetica Neue',Arial,sans-serif;font-size:.78rem;
+  color:var(--muted);padding:6px 0;border-bottom:1px solid var(--line);
+}
+.logItem:last-child{border-bottom:none}
+.logItem .decisionTag{font-weight:700}
+.logItem .decisionTag.continue{color:var(--accent)}
+.logItem .decisionTag.kill{color:var(--danger)}
+
+.reportBox{text-align:center}
+.reportBox .reportTitle{font-size:1.6rem;margin:0 0 6px}
+.reportBox .reportSub{font-family:'Helvetica Neue',Arial,sans-serif;color:var(--muted);font-size:.88rem;margin-bottom:28px}
+.reportGrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);margin-bottom:24px;border-radius:4px;overflow:hidden}
+.reportStat{background:var(--panel2);padding:20px;text-align:left}
+.reportStat .rl{font-family:'Helvetica Neue',Arial,sans-serif;font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.reportStat .rv{font-size:1.3rem;margin-top:4px}
+.reportVerdict{
+  text-align:left;padding:18px 20px;border-radius:3px;font-family:'Helvetica Neue',Arial,sans-serif;
+  font-size:.88rem;line-height:1.7;margin-bottom:20px;
+}
+.restartBtn{
+  padding:13px 24px;border:1px solid var(--line);background:transparent;color:var(--text);border-radius:3px;
+  font-family:'Helvetica Neue',Arial,sans-serif;font-size:.8rem;letter-spacing:.05em;text-transform:uppercase;
+  cursor:pointer;transition:.2s;
+}
+.restartBtn:hover{border-color:var(--accent);color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="ambient" id="ambient"></div>
+<div class="grain"></div>
+
+<div class="wrap">
+
+<div class="hero">
+  <div class="kicker">A tool for pre-committed judgement</div>
+  <h1>Kill Criteria Tracker</h1>
+  <p>Decide, in a calm moment, exactly what would make you stop. Write it down before the outcome is uncertain, so the decision belongs to a version of you that was not yet invested.</p>
+</div>
+
+<div class="modeToggle">
+  <button class="modeBtn active" id="modeMineBtn" onclick="setMode('mine')">My Decision</button>
+  <button class="modeBtn" id="modeScenarioBtn" onclick="setMode('scenario')">Scenario Mode</button>
+</div>
+
+<!-- MY DECISION MODE -->
+<div id="mineMode">
+
+<div class="conceptRow">
+  <div class="conceptItem" onclick="toggleTip(0)"><div class="t">Kill Criteria</div></div>
+  <div class="conceptItem" onclick="toggleTip(1)"><div class="t">Sunk Cost</div></div>
+  <div class="conceptItem" onclick="toggleTip(2)"><div class="t">Overconfidence</div></div>
+  <div class="conceptItem" onclick="toggleTip(3)"><div class="t">Base Rates</div></div>
+</div>
+<div class="conceptTip" id="tip0">Kill criteria are specific, measurable conditions decided in advance that trigger stopping a project. They are set before emotional investment builds, so the decision to quit is made by past you, not present you.</div>
+<div class="conceptTip" id="tip1">Sunk cost fallacy: continuing a project because of what has already been spent, whether time, money, or effort, even when the evidence says to stop. What is already spent is gone regardless of what happens next.</div>
+<div class="conceptTip" id="tip2">Overconfidence is the tendency to overestimate the accuracy of one's own judgment and underestimate the likelihood of failure. It is the same bias discussed in relation to forecasting, applied here to project risk.</div>
+<div class="conceptTip" id="tip3">Base rates describe how often projects of this general kind succeed, independent of how convincing this particular plan feels. Favouring an inside view over the base rate is a major driver of risk blindness.</div>
+
+<div class="statsRow">
+  <div class="statCard"><div class="val" id="statTotal">0</div><div class="lbl">Tracked</div></div>
+  <div class="statCard"><div class="val" id="statSafe">0</div><div class="lbl">Steady</div></div>
+  <div class="statCard"><div class="val" id="statWarn">0</div><div class="lbl">Uncertain</div></div>
+  <div class="statCard"><div class="val" id="statKill">0</div><div class="lbl">Should Stop</div></div>
+</div>
+
+<div class="section">
+  <h2>Define a risk before it becomes personal</h2>
+  <p class="subtext">Describe the decision, state your confidence honestly, and write the conditions that would tell you to walk away.</p>
+
+  <label>Project or decision</label>
+  <input type="text" id="projName" placeholder="Launching the new product line">
+
+  <label>What does success actually look like</label>
+  <textarea id="successDef" placeholder="500 paying users within 90 days"></textarea>
+
+  <div class="row2">
+    <div>
+      <label>Your confidence it will succeed</label>
+      <div class="sliderRow">
+        <input type="range" id="confidence" min="10" max="95" value="70" oninput="updateConfidence()">
+        <div class="sliderBadge" id="confVal">70%</div>
+      </div>
+      <div class="riskHint" id="confHint"></div>
+    </div>
+    <div>
+      <label>Base rate for similar projects</label>
+      <div class="sliderRow">
+        <input type="range" id="baseRate" min="5" max="95" value="35" oninput="updateBaseRate()">
+        <div class="sliderBadge" id="baseVal">35%</div>
+      </div>
+      <div class="riskHint" id="baseHint"></div>
+    </div>
+  </div>
+
+  <label>Resources already committed, 1 minimal to 10 heavy</label>
+  <div class="sliderRow">
+    <input type="range" id="sunk" min="1" max="10" value="1" oninput="updateSunk()">
+    <div class="sliderBadge" id="sunkVal">1</div>
+  </div>
+
+  <label>Kill criteria: the conditions that mean stop</label>
+  <div class="critRow">
+    <input type="text" id="critInput" placeholder="If fewer than 50 users by day 30">
+    <button onclick="addCriterion()">Add</button>
+  </div>
+  <div id="critPreview"></div>
+
+  <button class="addBtn" onclick="addProject()">Begin tracking this decision</button>
+</div>
+
+<div class="section">
+  <h2>Tracked decisions</h2>
+  <p class="subtext">Check a criterion the moment it becomes true, not when it feels true.</p>
+  <div id="projList"><div class="empty">Nothing is being tracked yet.</div></div>
+</div>
+
+</div>
+
+<!-- SCENARIO MODE -->
+<div id="scenarioMode" class="hidden">
+
+<div class="section" id="scenarioIntroSection">
+  <div class="scenarioIntro">
+    <h3 class="name">Northlight Analytics</h3>
+    <p class="desc">You co-founded a small analytics startup eighteen months ago. The premise was simple: independent retailers needed affordable demand-forecasting software, and nobody had built one for that segment yet. You raised a small seed round and set a definition of success before launch. Read the three kill criteria your past self wrote down, then step through the next ninety days, one decision point at a time.</p>
+  </div>
+  <div class="critSetup">
+    <div class="critLabel">Kill criteria written before launch</div>
+    <div class="preCrit">1. Fewer than 100 paying users by day 30.</div>
+    <div class="preCrit">2. A well-funded competitor launches a free equivalent product.</div>
+    <div class="preCrit">3. Reaching the next milestone requires abandoning the original product definition.</div>
+  </div>
+  <button class="addBtn" onclick="startScenario()">Begin the scenario</button>
+</div>
+
+<div class="section hidden" id="scenarioPlaySection">
+  <div class="dayHeader">
+    <div class="dayLabel" id="scenarioDayLabel">Day 0</div>
+    <div class="dayNum" id="scenarioStageLabel">Stage 1 of 6</div>
+  </div>
+  <div class="evidenceBox" id="scenarioEvidenceBox"></div>
+  <div class="decisionRow">
+    <button class="btn-continue" onclick="scenarioDecide('continue')">Continue the project</button>
+    <button class="btn-kill" onclick="scenarioDecide('kill')">Kill the project now</button>
+  </div>
+  <div class="logTrail">
+    <div class="logLabel">Decision trail</div>
+    <div id="scenarioLog"></div>
+  </div>
+</div>
+
+<div class="section hidden" id="scenarioReportSection">
+  <div class="reportBox">
+    <h3 class="reportTitle" id="reportTitle"></h3>
+    <p class="reportSub" id="reportSub"></p>
+    <div class="reportGrid">
+      <div class="reportStat"><div class="rl">Stopped at</div><div class="rv" id="reportStopped"></div></div>
+      <div class="reportStat"><div class="rl">Well-calibrated stop point</div><div class="rv" id="reportOptimal"></div></div>
+      <div class="reportStat"><div class="rl">Kill criteria triggered before your decision</div><div class="rv" id="reportCritCount"></div></div>
+      <div class="reportStat"><div class="rl">Calibration verdict</div><div class="rv" id="reportCalib"></div></div>
+    </div>
+    <div class="reportVerdict" id="reportVerdictText"></div>
+    <button class="restartBtn" onclick="resetScenario()">Run the scenario again</button>
+  </div>
+</div>
+
+</div>
+
+</div>
+
+<div class="footer">
+  A decision-making tool applying the psychology of risk, overconfidence, and forecasting.<br>
+  Tetlock, Mellers, Rohrbaugh & Chen (2014), Current Directions in Psychological Science, 23(4), 290-295.
+  Mellers et al. (2015), Journal of Experimental Psychology: Applied, 21(1), 1.
+  Friedman, Baker, Mellers, Tetlock & Zeckhauser (2018), International Studies Quarterly, 62(2), 410-422.
+</div>
+
+<script>
+/* ============ MODE SWITCH ============ */
+function setMode(mode){
+  document.getElementById('mineMode').classList.toggle('hidden', mode!=='mine');
+  document.getElementById('scenarioMode').classList.toggle('hidden', mode!=='scenario');
+  document.getElementById('modeMineBtn').classList.toggle('active', mode==='mine');
+  document.getElementById('modeScenarioBtn').classList.toggle('active', mode==='scenario');
+}
+
+/* ============ MY DECISION MODE (unchanged logic) ============ */
+let pendingCriteria = [];
+
+function toggleTip(i){
+  const tip = document.getElementById('tip'+i);
+  document.querySelectorAll('.conceptTip').forEach(t=>{ if(t!==tip) t.classList.remove('show'); });
+  tip.classList.toggle('show');
+}
+
+function updateConfidence(){
+  document.getElementById('confVal').textContent = document.getElementById('confidence').value+'%';
+  checkGap();
+}
+function updateBaseRate(){
+  document.getElementById('baseVal').textContent = document.getElementById('baseRate').value+'%';
+  checkGap();
+}
+function checkGap(){
+  const conf = parseInt(document.getElementById('confidence').value);
+  const base = parseInt(document.getElementById('baseRate').value);
+  const gap = conf - base;
+  const confHint = document.getElementById('confHint');
+  const baseHint = document.getElementById('baseHint');
+  if(gap >= 30){
+    confHint.textContent = "This confidence sits far above the base rate. Consider whether that gap is earned.";
+    confHint.style.color = '#e2493d';
+  } else if(gap >= 15){
+    confHint.textContent = "A moderate gap between confidence and the base rate.";
+    confHint.style.color = '#d7a13b';
+  } else {
+    confHint.textContent = "Confidence is reasonably close to the base rate.";
+    confHint.style.color = '#3fae72';
+  }
+  baseHint.textContent = "The outside view: what usually happens to projects like this.";
+  baseHint.style.color = '#8b93a7';
+  updateAmbient();
+}
+updateConfidence(); updateBaseRate();
+
+function updateSunk(){
+  document.getElementById('sunkVal').textContent = document.getElementById('sunk').value;
+  updateAmbient();
+}
+
+function updateAmbient(){
+  const conf = parseInt(document.getElementById('confidence').value);
+  const base = parseInt(document.getElementById('baseRate').value);
+  const gap = conf - base;
+  const ambient = document.getElementById('ambient');
+  if(gap >= 30){
+    ambient.style.background = 'radial-gradient(circle at 30% 20%, rgba(226,73,61,0.14), transparent 55%), radial-gradient(circle at 75% 70%, rgba(226,73,61,0.08), transparent 55%)';
+  } else if(gap >= 15){
+    ambient.style.background = 'radial-gradient(circle at 30% 20%, rgba(215,161,59,0.12), transparent 55%), radial-gradient(circle at 75% 70%, rgba(215,161,59,0.07), transparent 55%)';
+  } else {
+    ambient.style.background = 'radial-gradient(circle at 30% 20%, rgba(110,139,255,0.10), transparent 55%), radial-gradient(circle at 75% 70%, rgba(63,174,114,0.08), transparent 50%)';
+  }
+}
+
+function addCriterion(){
+  const input = document.getElementById('critInput');
+  const val = input.value.trim();
+  if(!val) return;
+  pendingCriteria.push(val);
+  input.value='';
+  renderPending();
+}
+function renderPending(){
+  document.getElementById('critPreview').innerHTML = pendingCriteria.map(c=>
+    `<div class="pendingCrit">${c}</div>`
+  ).join('');
+}
+
+let projects = [];
+let idCounter = 0;
+
+function addProject(){
+  const name = document.getElementById('projName').value.trim();
+  const success = document.getElementById('successDef').value.trim();
+  const confidence = parseInt(document.getElementById('confidence').value);
+  const baseRate = parseInt(document.getElementById('baseRate').value);
+  const sunk = parseInt(document.getElementById('sunk').value);
+
+  if(!name){ shake(); return; }
+  if(pendingCriteria.length === 0){
+    alert('Add at least one kill criterion before tracking this decision.');
+    return;
+  }
+
+  projects.unshift({
+    id: idCounter++, name, success, confidence, baseRate, sunk,
+    criteria: pendingCriteria.map(text => ({text, triggered:false}))
+  });
+
+  document.getElementById('projName').value='';
+  document.getElementById('successDef').value='';
+  document.getElementById('confidence').value=70; updateConfidence();
+  document.getElementById('baseRate').value=35; updateBaseRate();
+  document.getElementById('sunk').value=1; updateSunk();
+  pendingCriteria = [];
+  renderPending();
+  render();
+}
+
+function shake(){
+  const el = document.getElementById('projName');
+  el.style.borderColor = '#e2493d';
+  el.placeholder = 'Name the decision first.';
+  setTimeout(()=>{el.style.borderColor='';}, 1200);
+}
+
+function toggleCriterion(pid, idx){
+  const p = projects.find(x=>x.id===pid);
+  p.criteria[idx].triggered = !p.criteria[idx].triggered;
+  render();
+}
+function removeProject(id){
+  projects = projects.filter(x=>x.id!==id);
+  render();
+}
+
+function statusFor(p){
+  const anyTriggered = p.criteria.some(c=>c.triggered);
+  const gap = p.confidence - p.baseRate;
+  if(anyTriggered) return 'kill';
+  if(gap >= 30 || p.sunk >= 8) return 'warning';
+  return 'active';
+}
+function riskScore(p){
+  const gapRisk = Math.max(0, p.confidence - p.baseRate);
+  const sunkRisk = p.sunk * 4;
+  return Math.min(100, Math.round(gapRisk * 1.2 + sunkRisk));
+}
+
+function render(){
+  const list = document.getElementById('projList');
+  document.getElementById('statTotal').textContent = projects.length;
+  document.getElementById('statSafe').textContent = projects.filter(p=>statusFor(p)==='active').length;
+  document.getElementById('statWarn').textContent = projects.filter(p=>statusFor(p)==='warning').length;
+  document.getElementById('statKill').textContent = projects.filter(p=>statusFor(p)==='kill').length;
+
+  if(projects.length===0){
+    list.innerHTML = '<div class="empty">Nothing is being tracked yet.</div>';
+    return;
+  }
+
+  list.innerHTML = '<div class="projGrid">' + projects.map(p=>{
+    const status = statusFor(p);
+    const score = riskScore(p);
+    const barColor = score >= 60 ? '#e2493d' : (score >= 30 ? '#d7a13b' : '#3fae72');
+    const critHtml = p.criteria.map((c,idx)=>`
+      <div class="critItem ${c.triggered?'triggered':''}">
+        <input type="checkbox" ${c.triggered?'checked':''} onchange="toggleCriterion(${p.id},${idx})">
+        <div class="critText"><b>Criterion ${idx+1}</b>${c.text}</div>
+      </div>
+    `).join('');
+
+    let verdict = '';
+    if(status==='kill') verdict = `<div class="verdict kill">A kill criterion has been met. The decision was already made, in a calmer moment. Honour it.</div>`;
+    else if(status==='warning') verdict = `<div class="verdict warning">Confidence sits well above the base rate, or resources committed are high. Worth asking whether the confidence is earned.</div>`;
+    else verdict = `<div class="verdict safe">No kill criteria met. Confidence is reasonably aligned with the base rate.</div>`;
+
+    let note = '';
+    if(p.sunk >= 6 && status !== 'kill'){
+      note = `<div class="noteBox show">Resources committed are high (${p.sunk}/10). What has already been spent should not decide whether to continue; only the kill criteria should.</div>`;
+    }
+
+    return `
+    <div class="projCard status-${status}">
+      <div class="projTop">
+        <h3>${p.name}</h3>
+        <span class="statusTag status-${status}">${status==='kill'?'Stop':(status==='warning'?'Uncertain':'Steady')}</span>
+      </div>
+      ${p.success ? `<div class="metaRow"><span><b>Success:</b> ${p.success}</span></div>` : ''}
+      <div class="metaRow">
+        <span>Confidence <b>${p.confidence}%</b></span>
+        <span>Base rate <b>${p.baseRate}%</b></span>
+        <span>Sunk cost <b>${p.sunk}/10</b></span>
+      </div>
+      <div class="riskMeter">
+        <div class="riskBarBg"><div class="riskBarFill" style="width:${score}%;background:${barColor}"></div></div>
+        <div class="riskLabel"><span>Risk-blindness</span><span>${score} / 100</span></div>
+      </div>
+      <div class="critList">${critHtml}</div>
+      ${note}
+      ${verdict}
+      <div class="cardActions">
+        <button onclick="removeProject(${p.id})">Remove</button>
+      </div>
+    </div>`;
+  }).join('') + '</div>';
+}
+
+/* ============ SCENARIO MODE ============ */
+const scenarioStages = [
+  {
+    day: 0,
+    evidence: "Launch week. Forty independent retailers sign up in the first seven days, matching the pace you modelled before launch. The product works as intended and early users are active daily.",
+    flagged: false,
+    flagText: null
+  },
+  {
+    day: 15,
+    evidence: "New signups have slowed to twelve for the week. In user interviews, the retailers who did sign up describe the forecasting accuracy as noticeably better than the spreadsheets they used before.",
+    flagged: false,
+    flagText: null
+  },
+  {
+    day: 30,
+    evidence: "Total paying users stand at 58, against the milestone of 100 by day 30. Your lead engineer's contract fell through unexpectedly, pushing the next feature release back by three weeks.",
+    flagged: true,
+    flagText: "Kill criterion 1 triggered: fewer than 100 paying users by day 30."
+  },
+  {
+    day: 45,
+    evidence: "Total users have grown to 70. Two better-funded competitors have each launched a free version of a similar forecasting tool this month, aimed at the same retailers you are targeting.",
+    flagged: true,
+    flagText: "Kill criterion 2 triggered: a well-funded competitor launched a free equivalent product."
+  },
+  {
+    day: 60,
+    evidence: "A follow-on investor offers a small bridge round, four months of additional runway, but only if you pivot the product away from retail forecasting toward a broader inventory management tool, a different product than the one your original success definition described.",
+    flagged: true,
+    flagText: "Kill criterion 3 triggered: reaching the next milestone requires abandoning the original product definition."
+  },
+  {
+    day: 90,
+    evidence: "Runway is nearly exhausted. Total users: 85, short of every milestone set at launch. The team is deciding whether to wind down or attempt one more pivot with the remaining funds.",
+    flagged: false,
+    flagText: null
+  }
+];
+const optimalStopIndex = 2; // index of first flagged stage (day 30)
+
+let scenarioState = {
+  stageIndex: 0,
+  log: [],
+  finished: false
+};
+
+function startScenario(){
+  document.getElementById('scenarioIntroSection').classList.add('hidden');
+  document.getElementById('scenarioPlaySection').classList.remove('hidden');
+  document.getElementById('scenarioReportSection').classList.add('hidden');
+  scenarioState = { stageIndex: 0, log: [], finished: false };
+  renderScenarioStage();
+}
+
+function renderScenarioStage(){
+  const s = scenarioStages[scenarioState.stageIndex];
+  document.getElementById('scenarioDayLabel').textContent = 'Day ' + s.day;
+  document.getElementById('scenarioStageLabel').textContent = 'Stage ' + (scenarioState.stageIndex+1) + ' of ' + scenarioStages.length;
+  const box = document.getElementById('scenarioEvidenceBox');
+  box.className = 'evidenceBox' + (s.flagged ? ' flagged' : '');
+  box.innerHTML = s.evidence + (s.flagged ? `<div class="flagNote">${s.flagText}</div>` : '');
+  renderScenarioLog();
+
+  const ambient = document.getElementById('ambient');
+  const flaggedSoFar = scenarioStages.slice(0, scenarioState.stageIndex+1).filter(x=>x.flagged).length;
+  if(flaggedSoFar >= 2){
+    ambient.style.background = 'radial-gradient(circle at 30% 20%, rgba(226,73,61,0.14), transparent 55%), radial-gradient(circle at 75% 70%, rgba(226,73,61,0.08), transparent 55%)';
+  } else if(flaggedSoFar >= 1){
+    ambient.style.background = 'radial-gradient(circle at 30% 20%, rgba(215,161,59,0.12), transparent 55%), radial-gradient(circle at 75% 70%, rgba(215,161,59,0.07), transparent 55%)';
+  } else {
+    ambient.style.background = 'radial-gradient(circle at 30% 20%, rgba(110,139,255,0.10), transparent 55%), radial-gradient(circle at 75% 70%, rgba(63,174,114,0.08), transparent 50%)';
+  }
+}
+
+function renderScenarioLog(){
+  document.getElementById('scenarioLog').innerHTML = scenarioState.log.map(entry=>
+    `<div class="logItem"><span>Day ${entry.day}</span><span class="decisionTag ${entry.decision}">${entry.decision === 'continue' ? 'Continued' : 'Killed'}</span></div>`
+  ).join('') || '<div class="logItem"><span>No decisions logged yet</span><span></span></div>';
+}
+
+function scenarioDecide(decision){
+  const idx = scenarioState.stageIndex;
+  const s = scenarioStages[idx];
+  scenarioState.log.push({day: s.day, decision, stageIndex: idx});
+
+  if(decision === 'kill'){
+    finishScenario(idx);
+    return;
+  }
+
+  if(idx === scenarioStages.length - 1){
+    finishScenario(idx, true);
+    return;
+  }
+
+  scenarioState.stageIndex++;
+  renderScenarioStage();
+}
+
+function finishScenario(stoppedIndex, ranToEnd){
+  document.getElementById('scenarioPlaySection').classList.add('hidden');
+  document.getElementById('scenarioReportSection').classList.remove('hidden');
+
+  const criteriaTriggeredBeforeStop = scenarioStages.slice(0, stoppedIndex+1).filter(x=>x.flagged).length;
+  const stoppedDay = scenarioStages[stoppedIndex].day;
+  const optimalDay = scenarioStages[optimalStopIndex].day;
+
+  let calibLabel, verdictText, titleText, subText;
+
+  if(!ranToEnd && stoppedIndex < optimalStopIndex){
+    calibLabel = 'Early';
+    titleText = 'You stopped before any criterion was triggered';
+    subText = 'A cautious stop, made ahead of the evidence.';
+    verdictText = 'You killed the project on day ' + stoppedDay + ', before the first kill criterion was actually triggered on day ' + optimalDay + '. This is not overconfidence, but it may reflect excess caution rather than calibrated judgement. A well-calibrated decision waits for the evidence a kill criterion was written to detect, rather than stopping on discomfort alone.';
+  } else if(!ranToEnd && stoppedIndex === optimalStopIndex){
+    calibLabel = 'Well-calibrated';
+    titleText = 'You stopped at the right moment';
+    subText = 'Your decision matched the evidence.';
+    verdictText = 'You killed the project on day ' + stoppedDay + ', the same day the first kill criterion was triggered. This is what a well-calibrated decision looks like: acting on the specific, pre-committed evidence as soon as it appeared, rather than waiting for further confirmation or being pulled forward by sunk cost.';
+  } else if(!ranToEnd && stoppedIndex > optimalStopIndex){
+    calibLabel = 'Delayed';
+    titleText = 'You continued past your own kill criterion';
+    subText = 'The stop came later than the evidence warranted.';
+    verdictText = 'The first kill criterion was triggered on day ' + optimalDay + ', but you continued for ' + (criteriaTriggeredBeforeStop) + ' triggered criteria in total before stopping on day ' + stoppedDay + '. This gap is consistent with sunk cost: the longer a project runs past its own stopping rule, the harder that rule becomes to honour, precisely because more has already been invested.';
+  } else {
+    calibLabel = 'High risk-blindness';
+    titleText = 'You continued through every kill criterion';
+    subText = 'The scenario ended in the scripted failure outcome.';
+    verdictText = 'All three kill criteria written before launch were triggered, on days ' + scenarioStages.filter(s=>s.flagged).map(s=>s.day).join(', ') + ', and none were acted on. The project ran to its scripted outcome on day 90, short of every milestone. This is the exact pattern the tool is built to interrupt: a stopping rule that existed on paper but was never honoured once the project was underway.';
+  }
+
+  document.getElementById('reportTitle').textContent = titleText;
+  document.getElementById('reportSub').textContent = subText;
+  document.getElementById('reportStopped').textContent = ranToEnd ? 'Day 90 (ran to end)' : 'Day ' + stoppedDay;
+  document.getElementById('reportOptimal').textContent = 'Day ' + optimalDay;
+  document.getElementById('reportCritCount').textContent = criteriaTriggeredBeforeStop + ' of 3';
+  document.getElementById('reportCalib').textContent = calibLabel;
+
+  const verdictBox = document.getElementById('reportVerdictText');
+  verdictBox.textContent = verdictText;
+  verdictBox.className = 'reportVerdict ' + (calibLabel === 'Well-calibrated' ? 'verdict safe' : (calibLabel === 'High risk-blindness' ? 'verdict kill' : 'verdict warning'));
+}
+
+function resetScenario(){
+  document.getElementById('scenarioReportSection').classList.add('hidden');
+  document.getElementById('scenarioIntroSection').classList.remove('hidden');
+  document.getElementById('ambient').style.background = '';
+}
+</script>
+</body>
+</html>
